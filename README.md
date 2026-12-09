@@ -44,7 +44,7 @@ Every quiz works the same way, so once you've used one you've used them all.
 **Quiz-specific extras**
 - **Networking:** typed conversion questions (binary, decimal, hex, dotted-decimal IPs) are freshly generated every time. Answers are checked forgivingly, so spacing, case, `0x` prefixes and missing leading zeros are all fine.
 - **PowerShell:** **Test 1** and **Test 2** buttons next to Select all and Clear tick exactly the modules each test covers (Test 1: modules 1–12, Test 2: modules 11–13). A **Terminal practice** mode with step-by-step scenarios. You type commands into a practice terminal, and wrong commands get a realistic error and a hint. Nothing you type is ever run; answers are checked against a built-in answer key.
-- **Math:** four modules, one per unit of the course (Number Systems, Set Theory, Boolean Algebra, Normal Distribution and Statistics). Answers to the number-system, set, Venn and normal-table questions were computed by script, and the explanations show the working.
+- **Math:** four modules, one per unit of the course (Number Systems, Set Theory, Boolean Algebra, Normal Distribution and Statistics). Answers to the number-system, set, Venn and normal-table questions were computed by script, and the explanations show the working. Each module also has questions modelled on that unit's test (Units 1–3) or Assignment 5 (Unit 4). Venn diagram questions show the diagram as a picture.
 - Networking, Hardware and PowerShell each have a few hidden joke questions that very occasionally replace a normal one. They never change how many questions you asked for. The Math quiz has none.
 
 ## Privacy
