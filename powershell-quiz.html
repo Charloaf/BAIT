@@ -176,6 +176,7 @@
   .tblock{display:block;padding:10px 14px;margin:10px 0 4px;font-size:.92em;line-height:1.5}
   .tprompt{color:#ccc;opacity:.75}
   .tafter{margin-top:6px}
+  .tscript{white-space:pre;overflow-x:auto;tab-size:4}
 </style>
 </head>
 <body>
@@ -12627,13 +12628,15 @@ function showFeedback(cur, ok, rightText) {
 
 
 
+
+
 // ---- Terminal-style formatting for code inside questions, options and explanations ----
 const TF_PROSE = /\b(the|a|an|is|are|was|it|its|that|this|which|only|when|because|such|runs|shows|returns|of|to|with|you|your|nothing|both|same|not|no|every|each|all|then|from|into|after|before|without|by|than|so|lets|used|uses|one|two|three|has|have|must|be|will|can|would|should|they|them|their|first|last|any|also|instead|unless|if you|press|enter)\b/i;
 const TF_START = /^(dir|cd|chdir|md|rd|mkdir|rmdir|copy|xcopy|robocopy|move|ren|rename|del|erase|type|echo|set|cls|clear|tree|more|find|if|foreach|for|while|do|function|param|return|exit|pause|rem|@echo|help|where|sc|cmd|pwsh|powershell|ls|gci|gc|cat|gps|ps|sort|select|ii|ni|pushd|popd|switch|try|throw|break|continue|goto|call|kill|gcm|gm|fl|ft|pwd)(\s|$|[.(/])/i;
 function tfIsCode(s) {
   s = (s || "").trim();
   if (!s) return false;
-  const bare = s.replace(/"(?:[^"`]|`.)*"|'[^']*'/g, '""').replace(/(?<![\w])-[A-Za-z]+/g, "-p").replace(/\$[\w:.]+/g, "$v");
+  const bare = s.replace(/"(?:[^"`]|`.)*"|'[^']*'/g, '""').replace(/(?<![\w])-[A-Za-z]+/g, "-p").replace(/\$[\w:.]+/g, "$v").replace(/\b\w+-\w+\b/g, "c");
   if (TF_PROSE.test(bare)) return false;
   if (/^[A-Za-z]+ [A-Za-z]+ [A-Za-z]+ [A-Za-z]+/.test(bare) && !TF_START.test(s) && !/^[A-Z][a-z]+-[A-Z]/.test(s)) return false;
   return /^[$@"'(\[{]/.test(s) || /^<#/.test(s) || /^`/.test(s) ||
@@ -12664,7 +12667,7 @@ function tfColour(code, cmdShell, noKw) {
     else if (m[5]) { put(t, "par"); cmdPos = false; }
     else if (m[6]) { if (TF_KW.test(t) && !noKw) { put(t, "kw"); cmdPos = /^(do|else|try|finally)$/i.test(t); } else { put(t, cmdPos ? "cmd" : "def"); cmdPos = false; } }
     else if (m[7]) { put(t, "op"); cmdPos = /^[|;{(=&]$/.test(t); }
-    else if (m[8]) { frag.append(t); }
+    else if (m[8]) { frag.append(t); if (t.includes("\n")) cmdPos = true; }
     else { put(t, "def"); cmdPos = false; }
   }
   return frag;
@@ -12672,14 +12675,16 @@ function tfColour(code, cmdShell, noKw) {
 function tfChip(code, cmdShell, block, noKw) {
   const el = document.createElement(block ? "div" : "code");
   el.className = "tc" + (block ? " tblock" : "") + (cmdShell ? " tcmd" : "");
-  if (block) { const p = document.createElement("span"); p.className = "tprompt"; p.textContent = cmdShell ? "C:\\> " : "PS C:\\> "; el.append(p); }
+  if (block && !cmdShell) code = tfPretty(code);
+  if (block && !code.includes("\n")) { const p = document.createElement("span"); p.className = "tprompt"; p.textContent = cmdShell ? "C:\\> " : "PS C:\\> "; el.append(p); }
+  if (block && code.includes("\n")) el.classList.add("tscript");
   el.append(tfColour(code, cmdShell, noKw));
   return el;
 }
 // Prose with inline code spans
 function tfInline(text, cmdShell) {
   const frag = document.createDocumentFragment();
-  const re = /"([^"]+)"|(\{[^{}]*\$[^{}]*\})|((?<![\w-])[A-Z][a-z]+-[A-Z][A-Za-z]+\b(?:\s+\*\w+\*)?)|(\$[\w:]+(?:\.\w+)*(?:\(\))?|\$_(?:\.\w+)*|\$\?)|((?<=^|[\s(])-[A-Za-z]{2,}\b)|((?<=^|\s)\/(?:[A-Za-z]{1,2}(?::[A-Za-z])?|\?)(?=[\s,.;)]|$))|((?<=^|\s)(?:2>&1|\*>|>>|2>|>|\|)(?=[\s,.]|$))/g;
+  const re = /"([^"]+)"|((?<![\w-])(?:if|elseif|while|for|foreach)\s*\((?:[^()]|\([^()]*\))*\)(?:\s*\{[^{}]*\})?|\{[^{}]*\$[^{}]*\})|((?<![\w-])[A-Z][a-z]+-[A-Z][A-Za-z]+\b(?:\s+\*\w+\*)?)|(\$[\w:]+(?:\.\w+)*(?:\(\))?|\$_(?:\.\w+)*|\$\?)|((?<=^|[\s(])-[A-Za-z]{2,}\b)|((?<=^|\s)\/(?:[A-Za-z]{1,2}(?::[A-Za-z])?|\?)(?=[\s,.;)]|$))|((?<=^|\s)(?:2>&1|\*>|>>|2>|>|\|)(?=[\s,.]|$))/g;
   let last = 0, m;
   while ((m = re.exec(text)) !== null) {
     let code = null;
@@ -12733,6 +12738,55 @@ function tfOptMode(opts) {
   const rest = opts.filter((o, i) => !code[i]);
   if (rest.length <= 1 && !rest.some(o => /^[A-Z][a-z]+[ ,]/.test(String(o).trim()))) return "code";
   return "plain";
+}
+
+// Lay one-line PowerShell out as a script: one statement per line, block bodies indented.
+function tfPretty(code) {
+  const lines = []; let buf = "", ind = 0, paren = 0; const stack = [];
+  const flush = () => { const t = buf.trim(); if (t) lines.push("    ".repeat(ind) + t); buf = ""; };
+  const skipSp = i => { while (i < code.length && code[i] === " ") i++; return i; };
+  let i = 0;
+  while (i < code.length) {
+    const c = code[i];
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < code.length && code[j] !== c) { if (c === '"' && code[j] === "`") j++; j++; }
+      buf += code.slice(i, j + 1); i = j + 1; continue;
+    }
+    if (c === "(") { paren++; buf += c; i++; continue; }
+    if (c === ")") {
+      paren = Math.max(0, paren - 1); buf += c; i++;
+      if (paren === 0 && /^param\s*\(/i.test(buf.trim()) && stack.length && stack[stack.length - 1]) {
+        const k = skipSp(i); if (k < code.length && code[k] !== "}") { flush(); i = k; }
+      }
+      continue;
+    }
+    if (c === "{") {
+      const t = buf.trimEnd();
+      const expand = paren === 0 && (
+        (/\)$/.test(t) && /\b(if|elseif|for|foreach|while|switch|catch)\s*\(/i.test(t)) ||
+        /(^|\s|})(else|do|try|finally)$/i.test(t) ||
+        /\bfunction\s+[\w-]+$/i.test(t));
+      stack.push(expand);
+      if (expand) { buf = t + " {"; flush(); ind++; i = skipSp(i + 1); }
+      else { buf += c; i++; }
+      continue;
+    }
+    if (c === "}") {
+      const ex = stack.pop();
+      if (ex) {
+        flush(); ind = Math.max(0, ind - 1); buf = "}"; i = skipSp(i + 1);
+        if (/^(else|elseif|while|catch|finally)\b/i.test(code.slice(i))) { buf += " "; continue; }
+        if (code[i] === ";") i = skipSp(i + 1);
+        flush(); continue;
+      }
+      buf += c; i++; continue;
+    }
+    if (c === ";" && paren === 0 && (!stack.length || stack[stack.length - 1])) { flush(); i = skipSp(i + 1); continue; }
+    buf += c; i++;
+  }
+  flush();
+  return lines.join("\n");
 }
 
 function choose(idx) {
