@@ -171,6 +171,11 @@
   .modlist label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; font-size: .95rem; }
   .modlist input { margin-top: 4px; flex: none; }
   .modtools { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; font-size: .9rem; color: var(--muted); }
+  .tc{font-family:"Cascadia Mono",Consolas,Menlo,monospace;background:#0c0c0c;color:#ccc;border-radius:4px;padding:1px 6px;font-size:.9em;font-weight:400;white-space:pre-wrap;word-break:break-word;border:1px solid #2b2b2b}
+  .tc.tcmd{background:#000}
+  .tblock{display:block;padding:10px 14px;margin:10px 0 4px;font-size:.92em;line-height:1.5}
+  .tprompt{color:#ccc;opacity:.75}
+  .tafter{margin-top:6px}
 </style>
 </head>
 <body>
@@ -12545,7 +12550,7 @@ function renderQuestion() {
   $("progressBar").style.width = `${(state.i / total) * 100}%`;
   $("scoreText").textContent = state.score;
   $("qnum").textContent = $("hideModule").checked ? `Question ${state.i + 1}` : `Question ${state.i + 1} · ${MODULE_NAMES[cur.src.m] || "Module " + cur.src.m}`;
-  $("prompt").textContent = cur.src.q;
+  tfFormat($("prompt"), cur.src.q, cur.src.m, "prompt");
 
   const box = $("options");
   box.innerHTML = "";
@@ -12576,7 +12581,7 @@ function renderQuestion() {
       k.className = "key";
       k.textContent = idx + 1;
       const t = document.createElement("span");
-      t.textContent = text;
+      tfFormat(t, text, cur.src.m, "option");
       b.append(k, t);
       b.onclick = () => choose(idx);
       box.appendChild(b);
@@ -12600,9 +12605,10 @@ function showFeedback(cur, ok, rightText) {
   const fb = $("feedback");
   fb.className = "feedback " + (ok ? "good" : "bad");
   const head = document.createElement("strong");
-  head.textContent = ok ? "Correct!" : `Not quite. The answer is: ${rightText}`;
+  head.textContent = ok ? "Correct!" : "Not quite. The answer is: ";
+  if (!ok) { const rs = document.createElement("span"); tfFormat(rs, rightText, cur.src.m, "option"); head.append(rs); }
   const body = document.createElement("div");
-  body.textContent = cur.src.e;
+  tfFormat(body, cur.src.e, cur.src.m, "prose");
   const tag = document.createElement("span");
   tag.className = "tag";
   tag.textContent = MODULE_NAMES[cur.src.m] || "Module " + cur.src.m;
@@ -12610,6 +12616,102 @@ function showFeedback(cur, ok, rightText) {
   $("scoreText").textContent = state.score;
   $("nextBtn").disabled = false;
   $("nextBtn").focus();
+}
+
+
+
+
+
+// ---- Terminal-style formatting for code inside questions, options and explanations ----
+const TF_PROSE = /\b(the|a|an|is|are|was|it|its|that|this|which|only|when|because|such|runs|shows|returns|of|to|with|you|your|nothing|both|same|not|no|every|each|all|then|from|into|after|before|without|by|than|so|lets|used|uses|one|two|three|has|have|must|be|will|can|would|should|they|them|their|first|last|any|also|instead|unless|if you|press|enter)\b/i;
+const TF_START = /^(dir|cd|chdir|md|rd|mkdir|rmdir|copy|xcopy|robocopy|move|ren|rename|del|erase|type|echo|set|cls|clear|tree|more|find|if|foreach|for|while|do|function|param|return|exit|pause|rem|@echo|help|where|sc|cmd|pwsh|powershell|ls|gci|gc|cat|gps|ps|sort|select|ii|ni|pushd|popd|switch|try|throw|break|continue|goto|call|kill|gcm|gm|fl|ft|pwd)(\s|$|[.(/])/i;
+function tfIsCode(s) {
+  s = (s || "").trim();
+  if (!s) return false;
+  const bare = s.replace(/"(?:[^"`]|`.)*"|'[^']*'/g, '""').replace(/(?<![\w])-[A-Za-z]+/g, "-p").replace(/\$[\w:.]+/g, "$v");
+  if (TF_PROSE.test(bare)) return false;
+  if (/^[A-Za-z]+ [A-Za-z]+ [A-Za-z]+ [A-Za-z]+/.test(bare) && !TF_START.test(s) && !/^[A-Z][a-z]+-[A-Z]/.test(s)) return false;
+  return /^[$@"'(\[{]/.test(s) || /^<#/.test(s) || /^`/.test(s) ||
+    /^[A-Z][a-z]+-[A-Z][A-Za-z]+\b/.test(s) && !/^Verb-Noun\b/.test(s) ||
+    TF_START.test(s) ||
+    /^-[A-Za-z]/.test(s) || /^\/[A-Za-z?]/.test(s) ||
+    /^(2>&1|\*>|>>|2>|>|\||&|%|\?|#)/.test(s) ||
+    /^\.{1,2}(\\|$)/.test(s) || /^\.[A-Za-z0-9]+$/.test(s) || /^\.\\/.test(s) ||
+    /^[A-Z]:(\\|$)/.test(s) ||
+    /^-?\d+(\.\d+)?$/.test(s) || /^\d+\.\.\d+/.test(s) ||
+    /^(True|False)$/i.test(s) || /^==$/.test(s) || /^else if\b/.test(s) ||
+    /^[a-z]+\s*\(.*\)\s*\{/i.test(s) || /^\w+\(\$/.test(s) || /^\d+\s*[\^*+\/-]\s*\d+/.test(s);
+}
+const TF_KW = /^(if|elseif|else|foreach|for|while|do|function|param|return|in|switch|try|catch|finally|throw|break|continue|default)$/i;
+const TF_COL = { cmd: "#F9F1A5", kw: "#16C60C", vr: "#16C60C", str: "#3A96DD", par: "#9E9E9E", op: "#9E9E9E", num: "#F2F2F2", com: "#13A10E", def: "#CCCCCC" };
+function tfColour(code, cmdShell) {
+  const frag = document.createDocumentFragment();
+  if (cmdShell) { frag.append(code); return frag; }
+  const re = /(#.*$)|("(?:[^"`]|`.)*"?|'[^']*'?)|(\$\{?[\w:]+\}?|\$_|\$\?|\$\()|((?<![\w.])-?\d+(?:\.\d+)?\b)|((?<![\w$])-[A-Za-z]+)|([A-Za-z_][\w.\\:-]*)|([|=+*\/%<>!&;{}()]|\.\.)|(\s+)|([\s\S])/gy;
+  let m, cmdPos = true;
+  const put = (t, c) => { const s = document.createElement("span"); s.style.color = TF_COL[c]; s.textContent = t; frag.append(s); };
+  while ((m = re.exec(code)) !== null) {
+    const t = m[0];
+    if (m[1]) { put(t, "com"); cmdPos = false; }
+    else if (m[2]) { put(t, "str"); cmdPos = false; }
+    else if (m[3]) { put(t, "vr"); cmdPos = t === "$("; }
+    else if (m[4]) { put(t, "num"); cmdPos = false; }
+    else if (m[5]) { put(t, "par"); cmdPos = false; }
+    else if (m[6]) { if (TF_KW.test(t)) { put(t, "kw"); cmdPos = /^(do|else|try|finally)$/i.test(t); } else { put(t, cmdPos ? "cmd" : "def"); cmdPos = false; } }
+    else if (m[7]) { put(t, "op"); cmdPos = /^[|;{(=&]$/.test(t); }
+    else if (m[8]) { frag.append(t); }
+    else { put(t, "def"); cmdPos = false; }
+  }
+  return frag;
+}
+function tfChip(code, cmdShell, block) {
+  const el = document.createElement(block ? "div" : "code");
+  el.className = "tc" + (block ? " tblock" : "") + (cmdShell ? " tcmd" : "");
+  if (block) { const p = document.createElement("span"); p.className = "tprompt"; p.textContent = cmdShell ? "C:\\> " : "PS C:\\> "; el.append(p); }
+  el.append(tfColour(code, cmdShell));
+  return el;
+}
+// Prose with inline code spans
+function tfInline(text, cmdShell) {
+  const frag = document.createDocumentFragment();
+  const re = /"([^"]+)"|(\{[^{}]*\$[^{}]*\})|((?<![\w-])[A-Z][a-z]+-[A-Z][A-Za-z]+\b(?:\s+\*\w+\*)?)|(\$[\w:]+(?:\.\w+)*(?:\(\))?|\$_(?:\.\w+)*|\$\?)|((?<=^|[\s(])-[A-Za-z]{2,}\b)|((?<=^|\s)\/(?:[A-Za-z]{1,2}(?::[A-Za-z])?|\?)(?=[\s,.;)]|$))|((?<=^|\s)(?:2>&1|\*>|>>|2>|>|\|)(?=[\s,.]|$))/g;
+  let last = 0, m;
+  while ((m = re.exec(text)) !== null) {
+    let code = null;
+    if (m[1] !== undefined) { if (tfIsCode(m[1])) code = m[1]; }
+    else if (m[3] && /^Verb-Noun/i.test(m[3])) code = null;
+    else code = m[0];
+    if (code === null) continue;
+    frag.append(text.slice(last, m.index));
+    frag.append(tfChip(code, cmdShell, false));
+    last = m.index + m[0].length;
+  }
+  frag.append(text.slice(last));
+  return frag;
+}
+// Whole-text formatter: kind = "prompt" | "option" | "prose"
+function tfFormat(el, text, m, kind) {
+  el.textContent = "";
+  text = String(text == null ? "" : text);
+  const cmdShell = +m >= 1 && +m <= 4;
+  if (kind === "option" && tfIsCode(text)) { el.append(tfChip(text, cmdShell, false)); return; }
+  if (kind === "prompt") {
+    const re = /[?:]\s+/g; let b;
+    while ((b = re.exec(text)) !== null) {
+      let tail = text.slice(b.index + b[0].length), after = "";
+      const q = tail.match(/^(.*?)(\.\s+(?:What|Which|How|Why|Where|When|Is|Does|Do|Is)\b.*)$/);
+      if (q) { tail = q[1]; after = q[2].replace(/^\.\s+/, ""); }
+      const qm = tail.match(/^(.*?)\s*\?$/);
+      if (qm && !after) tail = qm[1];
+      if (tfIsCode(tail)) {
+        el.append(tfInline(text.slice(0, b.index + 1), cmdShell));
+        el.append(tfChip(tail, cmdShell, true));
+        if (after) { const a = document.createElement("div"); a.className = "tafter"; a.append(tfInline(after, cmdShell)); el.append(a); }
+        return;
+      }
+    }
+  }
+  el.append(tfInline(text, cmdShell));
 }
 
 function choose(idx) {
@@ -12699,10 +12801,10 @@ function showResults() {
     d.className = "missed";
     const meta = document.createElement("div"); meta.className = "meta";
     meta.textContent = `Question ${a.n} · ${MODULE_NAMES[a.q.src.m] || "Module " + a.q.src.m}`;
-    const p = document.createElement("div"); p.style.fontWeight = "600"; p.textContent = a.q.src.q;
-    const y = document.createElement("div"); y.className = "yours"; y.textContent = `Your answer: ${a.picked}`;
-    const r = document.createElement("div"); r.className = "right"; r.textContent = `Correct answer: ${rightAnswer(a.q)}`;
-    const e = document.createElement("div"); e.textContent = a.q.src.e;
+    const p = document.createElement("div"); p.style.fontWeight = "600"; tfFormat(p, a.q.src.q, a.q.src.m, "prompt");
+    const y = document.createElement("div"); y.className = "yours"; y.textContent = "Your answer: "; { const s = document.createElement("span"); tfFormat(s, a.picked, a.q.src.m, "option"); y.append(s); }
+    const r = document.createElement("div"); r.className = "right"; r.textContent = "Correct answer: "; { const s = document.createElement("span"); tfFormat(s, rightAnswer(a.q), a.q.src.m, "option"); r.append(s); }
+    const e = document.createElement("div"); tfFormat(e, a.q.src.e, a.q.src.m, "prose");
     d.append(meta, p, y, r, e);
     list.appendChild(d);
   });
