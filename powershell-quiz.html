@@ -171,12 +171,16 @@
   .modlist label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; font-size: .95rem; }
   .modlist input { margin-top: 4px; flex: none; }
   .modtools { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 0 0 6px; font-size: .9rem; color: var(--muted); }
-  .tc{font-family:"Cascadia Mono",Consolas,Menlo,monospace;background:#0c0c0c;color:#ccc;border-radius:4px;padding:1px 6px;font-size:.9em;font-weight:400;white-space:pre-wrap;word-break:break-word;border:1px solid #2b2b2b}
-  .tc.tcmd{background:#000}
+  .tc{font-family:"Cascadia Mono",Consolas,Menlo,monospace;background:transparent;color:var(--ink);border-radius:4px;padding:1px 6px;font-size:.9em;font-weight:400;white-space:pre-wrap;word-break:break-word;border:1px solid var(--line)}
   .tblock{display:block;padding:10px 14px;margin:10px 0 4px;font-size:.92em;line-height:1.5}
-  .tprompt{color:#ccc;opacity:.75}
-  .tafter{margin-top:6px}
   .tscript{white-space:pre;overflow-x:auto;tab-size:4}
+  .tprompt{color:var(--muted)}
+  .tafter{margin-top:6px}
+  .tk-cmd{color:#1d4ed8}.tk-kw{color:#7c3aed}.tk-vr{color:#c2410c}.tk-str{color:#a31515}
+  .tk-par{color:#57606a}.tk-op{color:#57606a}.tk-num{color:#7e22ce}.tk-com{color:#15803d;font-style:italic}.tk-def{color:var(--ink)}
+  [data-theme="dark"] .tk-cmd{color:#F9F1A5}[data-theme="dark"] .tk-kw{color:#16C60C}[data-theme="dark"] .tk-vr{color:#16C60C}
+  [data-theme="dark"] .tk-str{color:#3A96DD}[data-theme="dark"] .tk-par,[data-theme="dark"] .tk-op{color:#9E9E9E}
+  [data-theme="dark"] .tk-num{color:#F2F2F2}[data-theme="dark"] .tk-com{color:#13A10E}
 </style>
 </head>
 <body>
@@ -12630,6 +12634,7 @@ function showFeedback(cur, ok, rightText) {
 
 
 
+
 // ---- Terminal-style formatting for code inside questions, options and explanations ----
 const TF_PROSE = /\b(the|a|an|is|are|was|it|its|that|this|which|only|when|because|such|runs|shows|returns|of|to|with|you|your|nothing|both|same|not|no|every|each|all|then|from|into|after|before|without|by|than|so|lets|used|uses|one|two|three|has|have|must|be|will|can|would|should|they|them|their|first|last|any|also|instead|unless|if you|press|enter)\b/i;
 const TF_START = /^(dir|cd|chdir|md|rd|mkdir|rmdir|copy|xcopy|robocopy|move|ren|rename|del|erase|type|echo|set|cls|clear|tree|more|find|if|foreach|for|while|do|function|param|return|exit|pause|rem|@echo|help|where|sc|cmd|pwsh|powershell|ls|gci|gc|cat|gps|ps|sort|select|ii|ni|pushd|popd|switch|try|throw|break|continue|goto|call|kill|gcm|gm|fl|ft|pwd)(\s|$|[.(/])/i;
@@ -12657,7 +12662,7 @@ function tfColour(code, cmdShell, noKw) {
   if (cmdShell) { frag.append(code); return frag; }
   const re = /(#.*$)|("(?:[^"`]|`.)*"?|'[^']*'?)|(\$\{?[\w:]+\}?|\$_|\$\?|\$\()|((?<![\w.])-?\d+(?:\.\d+)?\b)|((?<![\w$])-[A-Za-z]+)|([A-Za-z_][\w.\\:-]*)|([|=+*\/%<>!&;{}()]|\.\.)|(\s+)|([\s\S])/gy;
   let m, cmdPos = true;
-  const put = (t, c) => { const s = document.createElement("span"); s.style.color = TF_COL[c]; s.textContent = t; frag.append(s); };
+  const put = (t, c) => { const s = document.createElement("span"); s.className = "tk-" + c; s.textContent = t; frag.append(s); };
   while ((m = re.exec(code)) !== null) {
     const t = m[0];
     if (m[1]) { put(t, "com"); cmdPos = false; }
